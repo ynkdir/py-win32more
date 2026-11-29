@@ -46,9 +46,8 @@ def select(meta: Metadata, selector_file: Path) -> Metadata:
     selector = Selector(selector_file)
     return selector.select(meta)
 
-
-def parse(meta: Metadata, package: Package) -> None:
-    win32_parser = win32.Parser(package)
+def parse(meta: Metadata, package: Package, selector: Selector | None) -> None:
+    win32_parser = win32.Parser(package, selector)
     winrt_parser = winrt.Parser(package)
     for td in meta.type_definitions:
         if td.is_win32:
@@ -142,8 +141,10 @@ def main() -> None:
 
     meta = preprocess(meta)
 
+    selector = None
     if args.selector is not None:
-        meta = select(meta, args.selector)
+        selector = Selector(args.selector)
+        meta = selector.select(meta)
 
     if args.raw:
         generate_raw(meta, args.one)
@@ -151,7 +152,7 @@ def main() -> None:
 
     package = Package(args.package_name, bool(args.one))
 
-    parse(meta, package)
+    parse(meta, package, selector)
 
     if args.one is None:
         generate(package, args.output_directory / package.name)

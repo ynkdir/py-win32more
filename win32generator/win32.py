@@ -9,14 +9,15 @@ from io import StringIO
 from .dependencies import Dependencies
 from .metadata import FieldDefinition, InterfaceImplementation, MethodDefinition, TType, TypeDefinition
 from .package import ApiItem, Module, Package
+from .selector import Selector
 
 logger = logging.getLogger(__name__)
 
 
 class Parser:
-    def __init__(self, package: Package) -> None:
+    def __init__(self, package: Package, selector: Selector | None) -> None:
         self._package = package
-        self._formatter = Formatter(self._package)
+        self._formatter = Formatter(self._package, selector)
 
     def parse(self, td: TypeDefinition) -> None:
         if td.namespace not in self._package:
@@ -62,8 +63,9 @@ class Parser:
 
 
 class Formatter:
-    def __init__(self, package: Package) -> None:
+    def __init__(self, package: Package, selector: Selector | None) -> None:
         self._package = package
+        self._selector = selector
 
     def pytype(self, ttype: TType) -> str:
         if ttype.kind == "Primitive":
@@ -386,7 +388,8 @@ class Enum:
         else:
             writer.write(f"{self._td.name} = {self._formatter.pytype(type_field.signature)}\n")
             for fd in value_fields:
-                writer.write(f"{fd.name}: {self._formatter.fullname(self._td)} = {fd.default_value.value}\n")
+                if self._formatter._selector is None or self._formatter._selector._is_match(f"{self._td.namespace}.{fd.name}"):
+                    writer.write(f"{fd.name}: {self._formatter.fullname(self._td)} = {fd.default_value.value}\n")
         return writer.getvalue()
 
 
